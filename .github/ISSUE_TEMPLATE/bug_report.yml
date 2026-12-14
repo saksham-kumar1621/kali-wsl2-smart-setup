@@ -1,0 +1,28 @@
+name: Bug Report
+description: Report an issue with Kali_Smart_Setup.cmd or Win-KeX launch
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: os_build
+    attributes:
+      label: Windows Version & Build
+      description: Run `winver` or check the first `[INFO] Detected OS` line in setup output.
+      placeholder: "e.g., Windows 11 Build 26100 or Windows 10 Build 19045"
+    validations:
+      required: true
+  - type: textarea
+    id: wsl_version
+    attributes:
+      label: Output of `wsl --version` and `wsl -l -v`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: error_log
+    attributes:
+      label: Setup / TigerVNC Error Output
+      description: Paste `%LOCALAPPDATA%\Kali-WinKeX\KaliSmartSetup.log` or `~/.config/tigervnc/*.log` (redact any private paths).
+      render: text
+    validations:
+      required: true

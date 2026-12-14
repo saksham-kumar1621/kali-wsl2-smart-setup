@@ -1,0 +1,63 @@
+name: Validate Script Syntax & Line Endings
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify CRLF line endings on Kali_Smart_Setup.cmd
+        shell: pwsh
+        run: |
+          $file = Join-Path $PWD "Kali_Smart_Setup.cmd"
+          $bytes = [IO.File]::ReadAllBytes($file)
+          $text  = [Text.Encoding]::UTF8.GetString($bytes)
+          if ($text -match "(?<!`r)`n") {
+            throw "Kali_Smart_Setup.cmd contains LF-only line endings; CRLF is required for cmd.exe."
+          }
+          Write-Host "[OK] CRLF line endings verified."
+
+      - name: Parse PowerShell AST (main script and embedded launcher template)
+        shell: pwsh
+        run: |
+          $file = Join-Path $PWD "Kali_Smart_Setup.cmd"
+          $raw = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8)
+          $marker = '#===POWERSHELL==='
+          $idx = $raw.IndexOf($marker)
+          if ($idx -lt 0) { throw "Missing #===POWERSHELL=== marker." }
+          $psCode = $raw.Substring($idx + $marker.Length)
+
+          $errors = $null
+          $tokens = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseInput($psCode, [ref]$tokens, [ref]$errors)
+          if ($errors -and $errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            throw "PowerShell AST parse failed."
+          }
+          Write-Host "[OK] Main PowerShell AST valid."
+
+          # Extract embedded launcher template
+          $startMarker = "`$launcherTemplate = @'"
+          $endMarker   = "`r`n'@"
+          $sIdx = $psCode.IndexOf($startMarker)
+          if ($sIdx -lt 0) { throw "Launcher template not found." }
+          $bodyStart = $sIdx + $startMarker.Length
+          $eIdx = $psCode.IndexOf($endMarker, $bodyStart)
+          if ($eIdx -lt 0) { throw "Launcher template end marker not found." }
+          $launcherCode = $psCode.Substring($bodyStart, $eIdx - $bodyStart)
+
+          $lErrors = $null
+          $lTokens = $null
+          [void][System.Management.Automation.Language.Parser]::ParseInput($launcherCode, [ref]$lTokens, [ref]$lErrors)
+          if ($lErrors -and $lErrors.Count -gt 0) {
+            $lErrors | ForEach-Object { Write-Error $_.ToString() }
+            throw "Embedded launcher AST parse failed."
+          }
+          Write-Host "[OK] Embedded Launch-Kali-GUI.ps1 AST valid."

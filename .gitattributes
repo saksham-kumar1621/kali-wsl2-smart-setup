@@ -1,0 +1,9 @@
+# Enforce CRLF on Windows batch/PowerShell files so cmd.exe never breaks
+* text=auto
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+LICENSE text eol=lf
